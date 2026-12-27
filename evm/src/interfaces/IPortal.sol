@@ -360,6 +360,13 @@ interface IPortal {
     /// @param  supported          `True` if the bridge adapter is supported, `false` otherwise.
     function setSupportedBridgeAdapter(uint32 destinationChainId, address bridgeAdapter, bool supported) external;
 
+    /// @notice Stops sending messages to and receiving messages from a remote chain through a bridge adapter.
+    /// @dev    Emergency action for a compromised chain or bridge. MUST only be callable by PAUSER_ROLE, which can't restore support.
+    ///         Must be called for every supported adapter of the chain, and on every chain connected to it.
+    /// @param  chainId       The ID of the remote chain.
+    /// @param  bridgeAdapter The address of the bridge adapter.
+    function disconnectBridgeAdapter(uint32 chainId, address bridgeAdapter) external;
+
     /// @notice Transfers $M Token or $M Extension to the destination chain using the default bridge adapter.
     /// @dev    If wrapping on the destination fails, the recipient will receive $M token.
     /// @param  amount             The amount of tokens to transfer.

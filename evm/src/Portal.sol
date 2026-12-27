@@ -310,18 +310,15 @@ abstract contract Portal is PortalStorageLayout, AccessControlUpgradeable, Reent
         _revertIfInvalidDestinationChain(destinationChainId);
         _revertIfZeroBridgeAdapter(bridgeAdapter);
 
-        ChainConfig storage remoteChainConfig = _getPortalStorageLocation().remoteChainConfig[destinationChainId];
+        _setSupportedBridgeAdapter(destinationChainId, bridgeAdapter, supported);
+    }
 
-        if (remoteChainConfig.supportedBridgeAdapter[bridgeAdapter] == supported) return;
+    /// @inheritdoc IPortal
+    function disconnectBridgeAdapter(uint32 chainId, address bridgeAdapter) external onlyRole(PAUSER_ROLE) {
+        // Revert instead of a no-op so that a wrong chain ID or adapter isn't mistaken for a successful disconnect
+        _revertIfUnsupportedBridgeAdapter(chainId, bridgeAdapter);
 
-        // If the bridge adapter being removed is currently set as the default, clear the default adapter
-        if (!supported && remoteChainConfig.defaultBridgeAdapter == bridgeAdapter) {
-            remoteChainConfig.defaultBridgeAdapter = address(0);
-            emit DefaultBridgeAdapterSet(destinationChainId, address(0));
-        }
-
-        remoteChainConfig.supportedBridgeAdapter[bridgeAdapter] = supported;
-        emit SupportedBridgeAdapterSet(destinationChainId, bridgeAdapter, supported);
+        _setSupportedBridgeAdapter(chainId, bridgeAdapter, false);
     }
 
     /// @inheritdoc IPortal
@@ -775,6 +772,25 @@ abstract contract Portal is PortalStorageLayout, AccessControlUpgradeable, Reent
             );
 
         emit CancelReportReceived(sourceChainId, orderId, orderSender, tokenIn, amountInToRefund, index, messageId);
+    }
+
+    /// @dev   Adds or removes support for a bridge adapter, clearing the default adapter if it's the one being removed.
+    /// @param chainId       The ID of the remote chain.
+    /// @param bridgeAdapter The address of the bridge adapter.
+    /// @param supported     `True` if the bridge adapter is supported, `false` otherwise.
+    function _setSupportedBridgeAdapter(uint32 chainId, address bridgeAdapter, bool supported) private {
+        ChainConfig storage remoteChainConfig = _getPortalStorageLocation().remoteChainConfig[chainId];
+
+        if (remoteChainConfig.supportedBridgeAdapter[bridgeAdapter] == supported) return;
+
+        // If the bridge adapter being removed is currently set as the default, clear the default adapter
+        if (!supported && remoteChainConfig.defaultBridgeAdapter == bridgeAdapter) {
+            remoteChainConfig.defaultBridgeAdapter = address(0);
+            emit DefaultBridgeAdapterSet(chainId, address(0));
+        }
+
+        remoteChainConfig.supportedBridgeAdapter[bridgeAdapter] = supported;
+        emit SupportedBridgeAdapterSet(chainId, bridgeAdapter, supported);
     }
 
     /// @dev Pauses sending cross-chain messages.
